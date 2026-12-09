@@ -3,12 +3,15 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
+import {viteSingleFile} from 'vite-plugin-singlefile';
 
 export default defineConfig(() => {
   return {
+    base: './',
     plugins: [
       react(),
       tailwindcss(),
+      viteSingleFile(),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
@@ -24,6 +27,16 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          }
+
+          // Produce standalone GitHub Pages bundle in docs/index.html + .nojekyll
+          const distIndex = path.resolve(distDir, 'index.html');
+          if (fs.existsSync(distIndex)) {
+            fs.writeFileSync(path.resolve(distDir, '.nojekyll'), '');
+            const docsDir = path.resolve(__dirname, 'docs');
+            fs.mkdirSync(docsDir, {recursive: true});
+            fs.copyFileSync(distIndex, path.resolve(docsDir, 'index.html'));
+            fs.writeFileSync(path.resolve(docsDir, '.nojekyll'), '');
           }
         },
       },

@@ -162,6 +162,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setAuthError('Giriş penceresi kapatıldı. Devam etmek için tekrar deneyebilirsiniz.');
       } else if (msg.includes('popup-blocked')) {
         setAuthError('Tarayıcı açılır pencereyi engelledi. Lütfen açılır pencerelere izin verin.');
+      } else if (msg.includes('unauthorized-domain')) {
+        setAuthError(
+          'Bu alan adı Firebase yetkili alan adları listesinde değil. Firebase Console > Authentication > Settings > Authorized domains bölümüne GitHub Pages alan adınızı ekleyin veya Demo Modu ile devam edin.'
+        );
       } else {
         setAuthError('Google ile giriş yapılırken bir hata oluştu. Lütfen tekrar deneyin.');
       }

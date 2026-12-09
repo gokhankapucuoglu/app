@@ -11,6 +11,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import type { AppData, ObservationType, Student } from '../types';
+import { generateParentMessage } from '../utils/aiClient';
 import { formatTimeAgo } from '../utils/schoolTime';
 
 interface NotesTabProps {
@@ -119,25 +120,14 @@ export function NotesTab({
         .join('\n');
       const summary = `Artı: ${student.plusCount}, Eksi: ${student.minusCount}, Yıldız: ${student.starCount}\n${studentNotes || 'Genel ders içi katılım gözlemi.'}`;
 
-      const res = await fetch('/api/ai/parent-message', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          studentName: student.name,
-          className: activeClass.name,
-          subject: activeClass.subject,
-          notesSummary: summary,
-          tone: student.minusCount > student.plusCount ? 'attention' : 'informative',
-        }),
+      const result = await generateParentMessage({
+        studentName: student.name,
+        className: activeClass.name,
+        subject: activeClass.subject,
+        notesSummary: summary,
+        tone: student.minusCount > student.plusCount ? 'attention' : 'informative',
       });
-      const json = (await res.json()) as { text?: string; error?: string };
-      if (!res.ok || !json.text) {
-        onNotify(json.error || 'Veli mesajı taslağı oluşturulamadı.');
-        return;
-      }
-      setParentDraft({ studentName: student.name, text: json.text });
-    } catch {
-      onNotify('Veli mesajı servisine erişilemedi.');
+      setParentDraft({ studentName: student.name, text: result.text });
     } finally {
       setDraftLoading(false);
     }

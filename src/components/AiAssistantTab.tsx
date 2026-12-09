@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { Copy, Send, Sparkles } from 'lucide-react';
 import type { AppData } from '../types';
+import {
+  askTeacherAssistant,
+  generateClassbookEntry,
+  generateLessonQuestions,
+  generateParentMessage,
+} from '../utils/aiClient';
 
 interface AiAssistantTabProps {
   data: AppData;
@@ -48,65 +54,34 @@ export function AiAssistantTab({ data, onNotify }: AiAssistantTabProps) {
     try {
       if (mode === 'ask') {
         const context = `Öğretmen: ${data.settings.teacherName}, Branş: ${data.settings.branch}, Okul: ${data.settings.schoolName}`;
-        const res = await fetch('/api/ai/ask', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ prompt: askPrompt, context }),
-        });
-        const json = (await res.json()) as { text?: string; error?: string };
-        if (!res.ok) throw new Error(json.error || 'Yanıt alınamadı.');
-        setResultText(json.text || '');
+        const res = await askTeacherAssistant({ prompt: askPrompt, context });
+        setResultText(res.text);
       } else if (mode === 'classbook') {
-        const res = await fetch('/api/ai/classbook', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            outcome: cbOutcome,
-            className: cbClass,
-            subject: cbSubject,
-            method: cbMethod,
-          }),
+        const res = await generateClassbookEntry({
+          outcome: cbOutcome,
+          className: cbClass,
+          subject: cbSubject,
+          method: cbMethod,
         });
-        const json = (await res.json()) as { text?: string; error?: string };
-        if (!res.ok) throw new Error(json.error || 'Defter metni üretilemedi.');
-        setResultText(json.text || '');
+        setResultText(res.text);
       } else if (mode === 'questions') {
-        const res = await fetch('/api/ai/questions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            topic: qTopic,
-            grade: qGrade,
-            subject: data.settings.branch,
-            mode: qType,
-            count: qCount,
-          }),
+        const res = await generateLessonQuestions({
+          topic: qTopic,
+          grade: qGrade,
+          subject: data.settings.branch,
+          mode: qType,
+          count: qCount,
         });
-        const json = (await res.json()) as {
-          title?: string;
-          items?: Array<{ question: string; answer: string }>;
-          error?: string;
-        };
-        if (!res.ok) throw new Error(json.error || 'Sorular üretilemedi.');
-        setQuestionResult({
-          title: json.title || 'Etkinlik Soruları',
-          items: Array.isArray(json.items) ? json.items : [],
-        });
+        setQuestionResult({ title: res.title, items: res.items });
       } else if (mode === 'parent') {
-        const res = await fetch('/api/ai/parent-message', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            studentName: pStudent,
-            className: pClass,
-            subject: data.settings.branch,
-            notesSummary: pNotes,
-            tone: pTone,
-          }),
+        const res = await generateParentMessage({
+          studentName: pStudent,
+          className: pClass,
+          subject: data.settings.branch,
+          notesSummary: pNotes,
+          tone: pTone,
         });
-        const json = (await res.json()) as { text?: string; error?: string };
-        if (!res.ok) throw new Error(json.error || 'Veli mesajı üretilemedi.');
-        setResultText(json.text || '');
+        setResultText(res.text);
       }
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'İşlem başarısız oldu.');

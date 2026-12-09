@@ -10,6 +10,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { AppData, ClassRoom, CurriculumTopic } from '../types';
+import { generateClassbookEntry } from '../utils/aiClient';
 import { formatOfficialClassbookEntry, getPacingStatus } from '../utils/schoolTime';
 
 interface CurriculumTabProps {
@@ -124,26 +125,19 @@ export function CurriculumTab({
     if (!activeClass) return;
     setAiLoadingId(topic.id);
     try {
-      const res = await fetch('/api/ai/classbook', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          outcome: `${topic.code ? `${topic.code} - ` : ''}${topic.title}: ${topic.outcome}`,
-          className: activeClass.name,
-          subject: activeClass.subject,
-          method: topic.method,
-        }),
+      const result = await generateClassbookEntry({
+        outcome: `${topic.code ? `${topic.code} - ` : ''}${topic.title}: ${topic.outcome}`,
+        className: activeClass.name,
+        subject: activeClass.subject,
+        method: topic.method,
       });
-      const json = (await res.json()) as { text?: string; error?: string };
-      if (!res.ok || !json.text) {
-        onNotify(json.error || 'Sınıf defteri metni üretilemedi.');
-        return;
-      }
       const today = topic.completedDate || new Date().toISOString().slice(0, 10);
-      onMarkTopicWithEntry(topic.id, today, json.text);
-      onNotify('Resmi sınıf defteri metni yapay zeka ile oluşturuldu.');
-    } catch {
-      onNotify('Sunucuya bağlanırken bir hata oluştu.');
+      onMarkTopicWithEntry(topic.id, today, result.text);
+      onNotify(
+        result.usedFallback
+          ? 'Resmi sınıf defteri şablonu oluşturuldu.'
+          : 'Resmi sınıf defteri metni yapay zeka ile oluşturuldu.'
+      );
     } finally {
       setAiLoadingId(null);
     }
