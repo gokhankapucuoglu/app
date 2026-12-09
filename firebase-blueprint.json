@@ -1,0 +1,189 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Öğretmen profil ve çalışma alanı tercihleri (PII içermez).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "branch": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "schoolName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "theme": { "type": "string", "enum": ["light", "dark"] },
+        "totalPeriods": { "type": "number" },
+        "expectedWeek": { "type": "number" },
+        "sampleSeeded": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "teacherName", "branch", "schoolName", "theme", "totalPeriods", "expectedWeek", "sampleSeeded", "createdAt", "updatedAt"]
+    },
+    "UserPrivateAccount": {
+      "title": "UserPrivateAccount",
+      "description": "Kullanıcının izole edilmiş kişisel hesap bilgileri (PII).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 254 },
+        "photoURL": { "type": "string", "maxLength": 1000 },
+        "lastLoginAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "lastLoginAt", "updatedAt"]
+    },
+    "WorkspaceConfig": {
+      "title": "WorkspaceConfig",
+      "description": "Zil saatleri ve nöbet takvimi yapılandırması.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bellSchedule": { "type": "array" },
+        "duty": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "bellSchedule", "duty", "updatedAt"]
+    },
+    "ClassRoom": {
+      "title": "ClassRoom",
+      "description": "Öğretmenin ders verdiği sınıf veya şube.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "grade": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "curriculumGroup": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "grade", "subject", "curriculumGroup", "createdAt", "updatedAt"]
+    },
+    "CurriculumTopic": {
+      "title": "CurriculumTopic",
+      "description": "Sınıfa ait müfredat kazanımı ve sınıf defteri kaydı.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "classId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "week": { "type": "number" },
+        "code": { "type": "string", "maxLength": 32 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "outcome": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "method": { "type": "string", "maxLength": 160 },
+        "completed": { "type": "boolean" },
+        "completedDate": { "type": "string", "maxLength": 20 },
+        "classbookEntry": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "classId", "week", "code", "title", "outcome", "method", "completed", "createdAt", "updatedAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Sınıfa kayıtlı öğrenci ve performans sayaçları.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "classId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "number": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "plusCount": { "type": "number" },
+        "minusCount": { "type": "number" },
+        "starCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "classId", "number", "name", "plusCount", "minusCount", "starCount", "createdAt", "updatedAt"]
+    },
+    "ObservationNote": {
+      "title": "ObservationNote",
+      "description": "Öğrenci veya sınıf gözlem notu.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "classId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["plus", "minus", "star", "note", "class_note"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "pinned": { "type": "boolean" },
+        "resolved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "classId", "type", "text", "createdAt", "updatedAt"]
+    },
+    "TimetableSlot": {
+      "title": "TimetableSlot",
+      "description": "Haftalık ders programı hücresi.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "day": { "type": "number" },
+        "period": { "type": "number" },
+        "classId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "className": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "room": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "day", "period", "classId", "className", "subject", "room", "createdAt", "updatedAt"]
+    },
+    "TaskItem": {
+      "title": "TaskItem",
+      "description": "Öğretmen görev ve hatırlatma öğesi.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 600 },
+        "category": { "type": "string", "enum": ["Ders Hazırlığı", "Sınav / Ölçme", "İdari İşler", "Veli / Rehberlik", "Kişisel"] },
+        "priority": { "type": "string", "enum": ["Yüksek", "Orta", "Düşük"] },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "completed": { "type": "boolean" },
+        "pinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "category", "priority", "dueDate", "completed", "pinned", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Öğretmen profil ayarları (PII içermeyen ana belge)."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateAccount" },
+      "description": "İzole edilmiş özel hesap bilgileri (e-posta, profil fotoğrafı)."
+    },
+    "/users/{userId}/workspaceConfig/{configId}": {
+      "schema": { "$ref": "#/entities/WorkspaceConfig" },
+      "description": "Zil saatleri ve nöbet takvimi yapılandırması."
+    },
+    "/users/{userId}/classes/{classId}": {
+      "schema": { "$ref": "#/entities/ClassRoom" },
+      "description": "Öğretmenin sınıfları."
+    },
+    "/users/{userId}/curriculum/{topicId}": {
+      "schema": { "$ref": "#/entities/CurriculumTopic" },
+      "description": "Sınıflara ait müfredat kazanımları."
+    },
+    "/users/{userId}/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Öğrenci listesi ve puan sayaçları."
+    },
+    "/users/{userId}/observations/{obsId}": {
+      "schema": { "$ref": "#/entities/ObservationNote" },
+      "description": "Sınıf ve öğrenci gözlem notları."
+    },
+    "/users/{userId}/timetable/{slotId}": {
+      "schema": { "$ref": "#/entities/TimetableSlot" },
+      "description": "Haftalık ders programı kayıtları."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/TaskItem" },
+      "description": "Öğretmenin görev ve yapılacaklar listesi."
+    }
+  }
+}

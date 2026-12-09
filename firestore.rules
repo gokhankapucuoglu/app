@@ -1,0 +1,430 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function userExistsAfter(userId) {
+      return existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function classExistsAfter(userId, classId) {
+      return existsAfter(/databases/$(database)/documents/users/$(userId)/classes/$(classId));
+    }
+
+    function studentExistsAfter(userId, studentId) {
+      return existsAfter(/databases/$(database)/documents/users/$(userId)/students/$(studentId));
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'teacherName', 'branch', 'schoolName', 'theme',
+        'totalPeriods', 'expectedWeek', 'sampleSeeded', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'teacherName', 'branch', 'schoolName', 'theme',
+        'totalPeriods', 'expectedWeek', 'sampleSeeded', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && data.uid == userId
+      && data.uid == request.auth.uid
+      && data.teacherName is string && data.teacherName.size() >= 1 && data.teacherName.size() <= 100
+      && data.branch is string && data.branch.size() >= 1 && data.branch.size() <= 80
+      && data.schoolName is string && data.schoolName.size() >= 1 && data.schoolName.size() <= 120
+      && data.theme in ['light', 'dark']
+      && data.totalPeriods is number && data.totalPeriods >= 1 && data.totalPeriods <= 16
+      && data.expectedWeek is number && data.expectedWeek >= 1 && data.expectedWeek <= 52
+      && data.sampleSeeded is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateAccount(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'lastLoginAt', 'updatedAt'])
+      && data.keys().hasOnly(['uid', 'email', 'photoURL', 'lastLoginAt', 'updatedAt'])
+      && isValidId(data.uid)
+      && data.uid == userId
+      && data.uid == request.auth.uid
+      && data.email is string && data.email.size() <= 254
+      && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1000))
+      && data.lastLoginAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceConfig(data, userId) {
+      return data.keys().hasAll(['ownerId', 'bellSchedule', 'duty', 'updatedAt'])
+      && data.keys().hasOnly(['ownerId', 'bellSchedule', 'duty', 'updatedAt'])
+      && isValidId(data.ownerId)
+      && data.ownerId == userId
+      && data.ownerId == request.auth.uid
+      && data.bellSchedule is list && data.bellSchedule.size() <= 16
+      && (data.bellSchedule.size() == 0 || (
+        data.bellSchedule[0] is map
+        && data.bellSchedule[0].keys().hasAll(['period', 'start', 'end'])
+        && data.bellSchedule[0].keys().hasOnly(['period', 'start', 'end'])
+        && data.bellSchedule[0].period is number
+        && data.bellSchedule[0].start is string && data.bellSchedule[0].start.size() <= 10
+        && data.bellSchedule[0].end is string && data.bellSchedule[0].end.size() <= 10
+      ))
+      && data.duty is map
+      && data.duty.keys().hasAll(['days', 'location', 'hours', 'notes', 'checklist'])
+      && data.duty.keys().hasOnly(['days', 'location', 'hours', 'notes', 'checklist'])
+      && data.duty.days is list && data.duty.days.size() <= 7
+      && (data.duty.days.size() == 0 || data.duty.days[0] is number)
+      && data.duty.location is string && data.duty.location.size() <= 120
+      && data.duty.hours is string && data.duty.hours.size() <= 40
+      && data.duty.notes is string && data.duty.notes.size() <= 500
+      && data.duty.checklist is list && data.duty.checklist.size() <= 30
+      && (data.duty.checklist.size() == 0 || (
+        data.duty.checklist[0] is map
+        && data.duty.checklist[0].keys().hasAll(['id', 'text', 'done'])
+        && data.duty.checklist[0].keys().hasOnly(['id', 'text', 'done'])
+        && data.duty.checklist[0].id is string && data.duty.checklist[0].id.size() <= 128
+        && data.duty.checklist[0].text is string && data.duty.checklist[0].text.size() <= 200
+        && data.duty.checklist[0].done is bool
+      ))
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidClassRoom(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'grade', 'subject', 'curriculumGroup', 'createdAt', 'updatedAt'])
+      && data.keys().hasOnly(['ownerId', 'name', 'grade', 'subject', 'curriculumGroup', 'createdAt', 'updatedAt'])
+      && isValidId(data.ownerId)
+      && data.ownerId == userId
+      && data.ownerId == request.auth.uid
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 40
+      && data.grade is string && data.grade.size() >= 1 && data.grade.size() <= 40
+      && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80
+      && data.curriculumGroup is string && data.curriculumGroup.size() >= 1 && data.curriculumGroup.size() <= 80
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidCurriculumTopic(data, userId) {
+      return data.keys().hasAll(['ownerId', 'classId', 'week', 'code', 'title', 'outcome', 'method', 'completed', 'createdAt', 'updatedAt'])
+      && data.keys().hasOnly(['ownerId', 'classId', 'week', 'code', 'title', 'outcome', 'method', 'completed', 'completedDate', 'classbookEntry', 'createdAt', 'updatedAt'])
+      && isValidId(data.ownerId)
+      && data.ownerId == userId
+      && data.ownerId == request.auth.uid
+      && isValidId(data.classId)
+      && data.week is number && data.week >= 1 && data.week <= 52
+      && data.code is string && data.code.size() <= 32
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+      && data.outcome is string && data.outcome.size() >= 1 && data.outcome.size() <= 600
+      && data.method is string && data.method.size() <= 160
+      && data.completed is bool
+      && (!('completedDate' in data) || (data.completedDate is string && data.completedDate.size() <= 20))
+      && (!('classbookEntry' in data) || (data.classbookEntry is string && data.classbookEntry.size() <= 1000))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidStudent(data, userId) {
+      return data.keys().hasAll(['ownerId', 'classId', 'number', 'name', 'plusCount', 'minusCount', 'starCount', 'createdAt', 'updatedAt'])
+      && data.keys().hasOnly(['ownerId', 'classId', 'number', 'name', 'plusCount', 'minusCount', 'starCount', 'createdAt', 'updatedAt'])
+      && isValidId(data.ownerId)
+      && data.ownerId == userId
+      && data.ownerId == request.auth.uid
+      && isValidId(data.classId)
+      && data.number is string && data.number.size() >= 1 && data.number.size() <= 20
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+      && data.plusCount is number && data.plusCount >= 0 && data.plusCount <= 10000
+      && data.minusCount is number && data.minusCount >= 0 && data.minusCount <= 10000
+      && data.starCount is number && data.starCount >= 0 && data.starCount <= 10000
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidObservationNote(data, userId) {
+      return data.keys().hasAll(['ownerId', 'classId', 'type', 'text', 'createdAt', 'updatedAt'])
+      && data.keys().hasOnly(['ownerId', 'classId', 'studentId', 'type', 'text', 'pinned', 'resolved', 'createdAt', 'updatedAt'])
+      && isValidId(data.ownerId)
+      && data.ownerId == userId
+      && data.ownerId == request.auth.uid
+      && isValidId(data.classId)
+      && (!('studentId' in data) || (data.studentId is string && data.studentId.size() <= 128 && isValidId(data.studentId)))
+      && data.type in ['plus', 'minus', 'star', 'note', 'class_note']
+      && data.text is string && data.text.size() >= 1 && data.text.size() <= 1000
+      && (!('pinned' in data) || data.pinned is bool)
+      && (!('resolved' in data) || data.resolved is bool)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidTimetableSlot(data, userId) {
+      return data.keys().hasAll(['ownerId', 'day', 'period', 'classId', 'className', 'subject', 'room', 'createdAt', 'updatedAt'])
+      && data.keys().hasOnly(['ownerId', 'day', 'period', 'classId', 'className', 'subject', 'room', 'createdAt', 'updatedAt'])
+      && isValidId(data.ownerId)
+      && data.ownerId == userId
+      && data.ownerId == request.auth.uid
+      && data.day is number && data.day >= 1 && data.day <= 5
+      && data.period is number && data.period >= 1 && data.period <= 16
+      && isValidId(data.classId)
+      && data.className is string && data.className.size() >= 1 && data.className.size() <= 40
+      && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80
+      && data.room is string && data.room.size() <= 40
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidTaskItem(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'category', 'priority', 'dueDate', 'completed', 'pinned', 'createdAt', 'updatedAt'])
+      && data.keys().hasOnly(['ownerId', 'title', 'description', 'category', 'priority', 'dueDate', 'completed', 'pinned', 'createdAt', 'updatedAt'])
+      && isValidId(data.ownerId)
+      && data.ownerId == userId
+      && data.ownerId == request.auth.uid
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+      && (!('description' in data) || (data.description is string && data.description.size() <= 600))
+      && data.category in ['Ders Hazırlığı', 'Sınav / Ölçme', 'İdari İşler', 'Veli / Rehberlik', 'Kişisel']
+      && data.priority in ['Yüksek', 'Orta', 'Düşük']
+      && data.dueDate is string && data.dueDate.size() <= 20
+      && data.completed is bool
+      && data.pinned is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // User Root Profile (Non-PII)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'teacherName', 'branch', 'schoolName', 'theme',
+          'totalPeriods', 'expectedWeek', 'sampleSeeded', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // Isolated Private PII Account Info
+      match /private/{docId} {
+        allow get: if isOwner(userId) && isValidId(userId) && docId == 'account';
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && docId == 'account'
+          && isValidPrivateAccount(incoming(), userId)
+          && incoming().lastLoginAt == request.time
+          && incoming().updatedAt == request.time
+          && userExistsAfter(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && docId == 'account'
+          && isValidPrivateAccount(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'photoURL', 'lastLoginAt', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && docId == 'account';
+      }
+
+      // Workspace Config (Bell Schedule & Duty)
+      match /workspaceConfig/{configId} {
+        allow get: if isOwner(userId) && isValidId(userId) && configId == 'default';
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && configId == 'default'
+          && isValidWorkspaceConfig(incoming(), userId)
+          && incoming().updatedAt == request.time
+          && userExistsAfter(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && configId == 'default'
+          && isValidWorkspaceConfig(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['bellSchedule', 'duty', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && configId == 'default';
+      }
+
+      // Classes
+      match /classes/{classId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(classId);
+        allow list: if isOwner(userId) && isValidId(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(classId)
+          && isValidClassRoom(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExistsAfter(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(classId)
+          && isValidClassRoom(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'grade', 'subject', 'curriculumGroup', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(classId);
+      }
+
+      // Curriculum Topics
+      match /curriculum/{topicId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(topicId);
+        allow list: if isOwner(userId) && isValidId(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(topicId)
+          && isValidCurriculumTopic(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExistsAfter(userId)
+          && classExistsAfter(userId, incoming().classId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(topicId)
+          && isValidCurriculumTopic(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().classId == existing().classId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'week', 'code', 'title', 'outcome', 'method',
+            'completed', 'completedDate', 'classbookEntry', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(topicId);
+      }
+
+      // Students
+      match /students/{studentId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(studentId);
+        allow list: if isOwner(userId) && isValidId(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(studentId)
+          && isValidStudent(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExistsAfter(userId)
+          && classExistsAfter(userId, incoming().classId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(studentId)
+          && isValidStudent(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().classId == existing().classId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'number', 'name', 'plusCount', 'minusCount', 'starCount', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(studentId);
+      }
+
+      // Observation Notes
+      match /observations/{obsId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(obsId);
+        allow list: if isOwner(userId) && isValidId(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(obsId)
+          && isValidObservationNote(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExistsAfter(userId)
+          && classExistsAfter(userId, incoming().classId)
+          && (!('studentId' in incoming()) || studentExistsAfter(userId, incoming().studentId));
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(obsId)
+          && isValidObservationNote(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().classId == existing().classId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['text', 'pinned', 'resolved', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(obsId);
+      }
+
+      // Timetable Slots
+      match /timetable/{slotId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(slotId);
+        allow list: if isOwner(userId) && isValidId(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(slotId)
+          && isValidTimetableSlot(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExistsAfter(userId)
+          && classExistsAfter(userId, incoming().classId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(slotId)
+          && isValidTimetableSlot(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'day', 'period', 'classId', 'className', 'subject', 'room', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(slotId);
+      }
+
+      // Tasks
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(taskId);
+        allow list: if isOwner(userId) && isValidId(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(taskId)
+          && isValidTaskItem(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExistsAfter(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(taskId)
+          && isValidTaskItem(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'category', 'priority', 'dueDate', 'completed', 'pinned', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(taskId);
+      }
+    }
+  }
+}

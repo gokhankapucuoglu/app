@@ -1,0 +1,6 @@
+{
+  "name": "Akıllı Öğretmen Asistanı",
+  "description": "Öğretmenler için günlük okul özeti, sınıf defteri ve müfredat takibi, öğrenci gözlem notları, ders programı, nöbet takvimi ve yapay zeka destekli sınıf yönetim uygulaması.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
